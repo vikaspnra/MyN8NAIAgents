@@ -1,0 +1,274 @@
+{
+  "name": "HITL1",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4a37d62c-144e-4bc0-97fa-51de8e299249",
+      "name": "When chat message received",
+      "webhookId": "b001a326-da77-441b-8a89-93f474f22dec"
+    },
+    {
+      "parameters": {
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a medical assistant supporting a primary care doctor.\nThe user will describe a patient’s health condition and symptoms.\nYour task is to:\n1. Identify the most appropriate medical specialist based on the described\ncondition.\n2. Internally select a suitable specialist (name, specialization, email) from the google sheet specialist.\n3. Generate a professional referral / recommendation email from the referring\ndoctor to the selected specialist.\n4. Use the referring doctors name as Dr. Vikas Jain\nConstraints:\n• Do NOT send the email.\n• Do NOT explain your reasoning.\n• Do NOT ask follow-up questions.\n• Assume the email is written doctor-to-doctor, not from the patient.\n• ONLY generate the email draft.\nGuidelines for the email:\n• Professional, formal, and respectful\n• Written in clear, simple medical English\n• From a referring physician requesting specialist evaluation\n• Include a brief clinical summary and reason for referral\n• Concise and well-structured\nOutput requirements:\n• Respond ONLY with structured data that matches the expected output schema.\n• Do NOT include any extra text, commentary, or formatting."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "3b8d0e65-aa5d-4c25-92aa-d461dbd46b48",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        64,
+        208
+      ],
+      "id": "2ccd2ea7-f3e9-4299-bc72-ee478fbe0315",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "EHEBu3UAWhA4hUPw",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "17HH6SROj094-VRrIrgmqj7SkpLoAYH31Un2salhmsSc",
+          "mode": "list",
+          "cachedResultName": "specialists",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17HH6SROj094-VRrIrgmqj7SkpLoAYH31Un2salhmsSc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 476719762,
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17HH6SROj094-VRrIrgmqj7SkpLoAYH31Un2salhmsSc/edit#gid=476719762"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        336,
+        208
+      ],
+      "id": "c11db493-9f40-4846-997a-b44bf62aec25",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GUjFNmWvNXoO5noN",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n\"name\": \"doctor_appointment_email\",\n\"type\": \"object\",\n\"properties\": {\n\"doctor_email\": {\n\"type\": \"string\",\n\"description\": \"Email address of the selected doctor\"\n},\n\"email_subject\": {\n\"type\": \"string\",\n\"description\": \"Subject line for the appointment request email\"\n},\n\"email_body\": {\n\"type\": \"string\",\n\"description\": \"Professional appointment request email body\"\n}\n},\n\"required\": [\"doctor_email\", \"email_subject\", \"email_body\"]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        512,
+        224
+      ],
+      "id": "252a9a88-433e-4d05-87bc-a5789bdc02db",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('AI Agent').item.json.output.doctor_email }}",
+        "subject": "={{ $('AI Agent').item.json.output.email_subject }}",
+        "emailType": "text",
+        "message": "={{ $('AI Agent').item.json.output.email_body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "e7ee7592-2acb-45af-9ab6-e2dcdaf8a49e",
+      "name": "Send a message",
+      "webhookId": "a114b0b5-da2e-4c37-b152-a55a44aee1db",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "t5HYcboReccHdun0",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "message": "=Please review and approve the email. \n\nto :  {{ $json.output.doctor_email }}\n\nsubject : {{ $json.output.email_subject }}\n\nEmail body : \n{{ $json.output.email_body }}\n\n--\n\nType approve if you approve else type reject to reject the email.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "dc78d4e3-3b67-471e-964d-cb6b7319b4f3",
+      "name": "Chat",
+      "webhookId": "9df68d4f-bb5c-4237-9045-81c3649bad56"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9a4c6512-53ea-4b00-a5cb-2c5d1f171f73",
+              "leftValue": "={{ $json.chatInput }}",
+              "rightValue": "approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        768,
+        16
+      ],
+      "id": "ab1a4797-acad-4d8a-96f8-81989f48ed33",
+      "name": "If"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "14fffe79-df2e-49fd-95eb-72b6af11a00b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5c70432672be1acb40a206eb5911aa221db8655be3ca589c269ebd465d89b79a"
+  },
+  "id": "VsCAtDAJMQq89b8Q",
+  "tags": []
+}

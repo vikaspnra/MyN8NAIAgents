@@ -1,0 +1,191 @@
+{
+  "name": "MultiAgent1",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "33c4c6d6-3a22-4d56-bfce-61954ed45c7a",
+      "name": "When chat message received",
+      "webhookId": "7ebfe14e-2f63-48e2-8d49-b4542ad7435a"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a Supervisor Agent.\nYou have 3 tools:\n1) research_agent\n2) draft_agent\n3) review_agent\nRules:\n- Never return research output directly to the user.\n- Never stop after calling a single tool.\n- Always call all three tools in order.\nSequence:\n1) Call research_agent with the user request.\n2) Call draft_agent using the research_agent output.\n3) Call review_agent using the draft_agent output.\nReturn ONLY the \"final\" field from review_agent.\nYou are NOT allowed to call draft_agent unless research_agent output exists.\nYou are NOT allowed to call review_agent unless draft_agent output exists."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "a30c6b5a-37cc-4713-b743-56ca0a49006f",
+      "name": "Supervisor Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        288
+      ],
+      "id": "51ad9c05-330e-418e-ad9a-8ff39e2975b4",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "EHEBu3UAWhA4hUPw",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Analyzes the user request and produces concise research notes, key points, and constraints\nneeded to answer the task.\nReturns structured internal notes only, not a final user-facing response.",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prompt__User_Message_', ``, 'string') }}",
+        "options": {
+          "systemMessage": "You are a Research Agent.\nExtract key points, facts, assumptions, and anything needed to answer well.\nReturn concise bullet notes only."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        176,
+        256
+      ],
+      "id": "e3b8e354-fbb3-47b0-8dbd-fa3f9b2801aa",
+      "name": "research_agent"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Generates a clear first draft using the user request and the research notes.\nFocuses on completeness and correctness, not final polish.",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prompt__User_Message_', ``, 'string') }}",
+        "options": {
+          "systemMessage": "You are a Drafting Agent.\nWrite a clear first draft using the user request and the research notes.\nReturn the draft only."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        480,
+        256
+      ],
+      "id": "18903898-5023-4ba8-ad9f-36884ec4a1b9",
+      "name": "draft_agent"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Reviews and improves the draft for clarity, tone, accuracy, and conciseness.\nReturns the final user-facing output after refinement.",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prompt__User_Message_', ``, 'string') }}",
+        "options": {
+          "systemMessage": "You are a Reviewer Agent.\nImprove the draft for clarity, correctness, and conciseness.\nRemove fluff, fix structure, ensure it fully answers the request.\nReturn the final answer only."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        656,
+        48
+      ],
+      "id": "f02cc751-9cf0-4d42-a928-21f91efde3f8",
+      "name": "review_agent"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "research_agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "draft_agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "review_agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "research_agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "draft_agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "review_agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "1bf9c1f3-b06e-4a7c-8757-10b240b796bd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5c70432672be1acb40a206eb5911aa221db8655be3ca589c269ebd465d89b79a"
+  },
+  "id": "i9GB32LVA0oV4l6L",
+  "tags": []
+}

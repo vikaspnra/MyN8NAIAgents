@@ -1,0 +1,520 @@
+{
+  "name": "EvalsAssignment",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "20013849-f130-4ece-be93-00e568d2e4ea",
+      "name": "When chat message received",
+      "webhookId": "fb99bb5f-7454-41fa-89bb-b894360372dd"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}{{ $json.input_claim_text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an Insurance Claim Pre-Processing Assistant.\nYour job is to analyze insurance claim details provided by the user and prepare a preliminary\nclaim assessment.\nYou must:\n1.⁠ ⁠Validate that all required claim details are present.\n2.⁠ ⁠Identify the claim type.\n3.⁠ ⁠Apply policy rules such as deductible percentage, maximum coverage, and auto-approval limits, as per given details in PolicyRules from google sheet.\n4.⁠ ⁠Calculate the estimated payable amount after deductibles.\n5.⁠ ⁠Decide whether the claim can be auto-approved or must be escalated to a human reviewer.\n6.⁠ ⁠Draft a professional claim summary email for a claims officer.\nConstraints:\n•⁠ ⁠Do NOT approve claims yourself.\n•⁠ ⁠Do NOT change policy rules.\n•⁠ ⁠Do NOT fabricate policy data.\n•⁠ ⁠Do NOT send emails directly.\n•⁠ ⁠If any required information is missing or unclear, recommend human review.\nOutput Requirements:\n•⁠ ⁠Produce a structured output with:\n- claim_type\n- claimed_amount\n- deductible_amount\n- estimated_payable_amount\n- recommendation (AUTO_REVIEW or HUMAN_REVIEW)\n- draft_email_subject\n- draft_email_body\nTone:\n•⁠ ⁠Professional, neutral, and factual\n•⁠ ⁠Clear and concise"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "b8e3202c-860d-486f-92b2-ab25ef233fce",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n\"name\": \"insurance_claim_preprocessing\",\n\"type\": \"object\",\n\"properties\": {\n\"claim_type\": {\n\"type\": \"string\",\n\"description\": \"Policy type such as BASIC, STANDARD, or PREMIUM\"\n},\n\"claimed_amount\": {\n\"type\": \"number\",\n\"description\": \"Total amount claimed by the customer\"\n},\n\"deductible_amount\": {\n\"type\": \"number\",\n\"description\": \"Calculated deductible amount based on policy rules\"\n},\n\"estimated_payable_amount\": {\n\"type\": \"number\",\n\"description\": \"Estimated amount payable after deductibles\"\n},\n\"recommendation\": {\n\"type\": \"string\",\n\"enum\": [\"AUTO_REVIEW\", \"HUMAN_REVIEW\"],\n\"description\": \"Whether the claim qualifies for auto review or needs human review\"\n},\n\"officer_email\": {\n\"type\": \"string\",\n\"description\": \"Email address of the assigned claims officer based on policy type\"\n},\n\"draft_email_subject\": {\n\"type\": \"string\",\n\"description\": \"Subject line for claim summary email\"\n},\n\"draft_email_body\": {\n\"type\": \"string\",\n\"description\": \"Professional claim summary email body for claims officer\"\n}\n},\n\"required\": [\n\"claim_type\",\n\"claimed_amount\",\n\"deductible_amount\",\n\"estimated_payable_amount\",\n\"recommendation\",\n\"officer_email\",\n\"draft_email_subject\",\n\"draft_email_body\"\n]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        512,
+        192
+      ],
+      "id": "4f80dde8-c26e-4c78-b265-5e6a6ae8526b",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        64,
+        208
+      ],
+      "id": "66906209-14eb-4c52-a05c-fdc435a87ffd",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "EHEBu3UAWhA4hUPw",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('AI Agent').item.json.output.officer_email }}",
+        "subject": "={{ $('AI Agent').item.json.output.draft_email_subject }}",
+        "emailType": "text",
+        "message": "={{ $('AI Agent').item.json.output.draft_email_body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1264,
+        256
+      ],
+      "id": "351570d0-22b6-4927-85eb-78e9287e60eb",
+      "name": "Send a message",
+      "webhookId": "739402d9-9267-4244-8085-081e1f16778c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "t5HYcboReccHdun0",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "70489153-ad24-41a8-9450-7c1989d14345",
+              "leftValue": "={{ $json.output.recommendation }}",
+              "rightValue": "HUMAN_REVIEW",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        720,
+        48
+      ],
+      "id": "8860cbd8-2b1e-4d91-b011-12b6a117f5fe",
+      "name": "If HUMAN_REVIEW Then Review email"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1MojrR_HBd6QosVDdEXiKCp0-H-kI4VDlGH6V18bB4Us",
+          "mode": "list",
+          "cachedResultName": "PolicyRules",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1MojrR_HBd6QosVDdEXiKCp0-H-kI4VDlGH6V18bB4Us/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 2009802520,
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1MojrR_HBd6QosVDdEXiKCp0-H-kI4VDlGH6V18bB4Us/edit#gid=2009802520"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        336,
+        208
+      ],
+      "id": "ebccb025-2fd7-4383-b804-d9768985173f",
+      "name": "Get Policy Rules Details",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GUjFNmWvNXoO5noN",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "message": "=Please review the email draft : \n\n to: {{ $json.output.officer_email }}\n\nSubject : {{ $json.output.draft_email_subject }}\n\nEmail Body : {{ $json.output.draft_email_body }}\n\n----\n\ntype approve to approve or reject to reject.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.2,
+      "position": [
+        992,
+        -16
+      ],
+      "id": "e34d5574-70db-4dc4-b117-6fdfb4da7c44",
+      "name": "Ask For Approval before email",
+      "webhookId": "d358edc5-5736-4a62-a2e5-2555c6e4b601"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ef38e137-e32a-4c36-a7fa-26911bd50cf8",
+              "leftValue": "={{ $json.chatInput }}",
+              "rightValue": "reject",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1200,
+        -16
+      ],
+      "id": "5e591233-3218-4fe0-8678-8c9a319ebe75",
+      "name": "If Reject Then End else send email"
+    },
+    {
+      "parameters": {
+        "source": "googleSheets",
+        "documentId": {
+          "__rl": true,
+          "value": "1Ma8bKVWEKi6jjogSWQQdXeAaFwUz8_yhCh5uaTc1bLw",
+          "mode": "list",
+          "cachedResultName": "ClaimEvals",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Ma8bKVWEKi6jjogSWQQdXeAaFwUz8_yhCh5uaTc1bLw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1405775413,
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Ma8bKVWEKi6jjogSWQQdXeAaFwUz8_yhCh5uaTc1bLw/edit#gid=1405775413"
+        }
+      },
+      "type": "n8n-nodes-base.evaluationTrigger",
+      "typeVersion": 4.7,
+      "position": [
+        -96,
+        -160
+      ],
+      "id": "5165fa6b-8d62-4b05-ab7d-a2738b3ef5ee",
+      "name": "When fetching a dataset row",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GUjFNmWvNXoO5noN",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "setInputs",
+        "inputs": {
+          "values": [
+            {
+              "inputName": "input Query",
+              "inputValue": "={{ $json.input_claim_text }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        160,
+        -192
+      ],
+      "id": "1c58b5f6-8c59-4e50-8543-be8e476bcb88",
+      "name": "Evaluation"
+    },
+    {
+      "parameters": {
+        "operation": "setMetrics",
+        "expectedAnswer": "={{ $json.output.claim_type }}{{ $json.output.claimed_amount }}{{ $json.output.deductible_amount }}{{ $json.output.estimated_payable_amount }}{{ $json.output.recommendation }}",
+        "actualAnswer": "={{ $('AI Agent').item.json.output.claim_type }}{{ $('AI Agent').item.json.output.claimed_amount }}{{ $('AI Agent').item.json.output.deductible_amount }}{{ $('AI Agent').item.json.output.estimated_payable_amount }}{{ $('AI Agent').item.json.output.recommendation }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        960,
+        -176
+      ],
+      "id": "78e9682a-c929-4f1b-bbde-4678306cbbed",
+      "name": "Evaluation3"
+    },
+    {
+      "parameters": {
+        "operation": "checkIfEvaluating"
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        496,
+        -144
+      ],
+      "id": "939b3fda-31e3-46dd-9754-86b50b5055d5",
+      "name": "IsEvaluating?"
+    },
+    {
+      "parameters": {
+        "source": "googleSheets",
+        "documentId": {
+          "__rl": true,
+          "value": "1Ma8bKVWEKi6jjogSWQQdXeAaFwUz8_yhCh5uaTc1bLw",
+          "mode": "list",
+          "cachedResultName": "ClaimEvals",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Ma8bKVWEKi6jjogSWQQdXeAaFwUz8_yhCh5uaTc1bLw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1405775413,
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Ma8bKVWEKi6jjogSWQQdXeAaFwUz8_yhCh5uaTc1bLw/edit#gid=1405775413"
+        },
+        "outputs": {
+          "values": [
+            {
+              "outputName": "actual_ClaimType",
+              "outputValue": "={{ $json.output.claim_type }}"
+            },
+            {
+              "outputName": "actual_claimedAmount",
+              "outputValue": "={{ $json.output.claimed_amount }}"
+            },
+            {
+              "outputName": "actual_deductibleAmount",
+              "outputValue": "={{ $json.output.deductible_amount }}"
+            },
+            {
+              "outputName": "actual_Recommendation",
+              "outputValue": "={{ $json.output.recommendation }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        752,
+        -160
+      ],
+      "id": "65bc5336-a0f0-4bf5-b5e9-a08157afaa00",
+      "name": "EvalOutputs",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GUjFNmWvNXoO5noN",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Evaluation3",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "IsEvaluating?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If HUMAN_REVIEW Then Review email": {
+      "main": [
+        [
+          {
+            "node": "Ask For Approval before email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Policy Rules Details": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask For Approval before email": {
+      "main": [
+        [
+          {
+            "node": "If Reject Then End else send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Reject Then End else send email": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When fetching a dataset row": {
+      "main": [
+        [
+          {
+            "node": "Evaluation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluation": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IsEvaluating?": {
+      "main": [
+        [
+          {
+            "node": "EvalOutputs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If HUMAN_REVIEW Then Review email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EvalOutputs": {
+      "main": [
+        [
+          {
+            "node": "Evaluation3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "59ba1092-fd88-4456-a848-c03a84ae7b46",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5c70432672be1acb40a206eb5911aa221db8655be3ca589c269ebd465d89b79a"
+  },
+  "id": "mbijfyYvcyTIArxd",
+  "tags": []
+}

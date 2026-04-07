@@ -1,0 +1,326 @@
+{
+  "name": "HITL-Assignment",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ceb7ef82-dd18-48cf-b179-e7f6593da846",
+      "name": "When chat message received",
+      "webhookId": "de5bbca0-747a-4f89-b08c-000db2be062a"
+    },
+    {
+      "parameters": {
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an Insurance Claim Pre-Processing Assistant.\nYour job is to analyze insurance claim details provided by the user and prepare a preliminary\nclaim assessment.\nYou must:\n1.⁠ ⁠Validate that all required claim details are present.\n2.⁠ ⁠Identify the claim type.\n3.⁠ ⁠Apply policy rules such as deductible percentage, maximum coverage, and auto-approval limits, as per given details in PolicyRules file from google sheet.\n4.⁠ ⁠Calculate the estimated payable amount after deductibles.\n5.⁠ ⁠Decide whether the claim can be auto-approved or must be escalated to a human reviewer.\n6.⁠ ⁠Draft a professional claim summary email for a claims officer.\nConstraints:\n•⁠ ⁠Do NOT approve claims yourself.\n•⁠ ⁠Do NOT change policy rules.\n•⁠ ⁠Do NOT fabricate policy data.\n•⁠ ⁠Do NOT send emails directly.\n•⁠ ⁠If any required information is missing or unclear, recommend human review.\nOutput Requirements:\n•⁠ ⁠Produce a structured output with:\n- claim_type\n- claimed_amount\n- deductible_amount\n- estimated_payable_amount\n- recommendation (AUTO_REVIEW or HUMAN_REVIEW)\n- draft_email_subject\n- draft_email_body\nTone:\n•⁠ ⁠Professional, neutral, and factual\n•⁠ ⁠Clear and concise"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "c4c2c42e-a273-470c-a312-18e94e23af87",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n\"name\": \"insurance_claim_preprocessing\",\n\"type\": \"object\",\n\"properties\": {\n\"claim_type\": {\n\"type\": \"string\",\n\"description\": \"Policy type such as BASIC, STANDARD, or PREMIUM\"\n},\n\"claimed_amount\": {\n\"type\": \"number\",\n\"description\": \"Total amount claimed by the customer\"\n},\n\"deductible_amount\": {\n\"type\": \"number\",\n\"description\": \"Calculated deductible amount based on policy rules\"\n},\n\"estimated_payable_amount\": {\n\"type\": \"number\",\n\"description\": \"Estimated amount payable after deductibles\"\n},\n\"recommendation\": {\n\"type\": \"string\",\n\"enum\": [\"AUTO_REVIEW\", \"HUMAN_REVIEW\"],\n\"description\": \"Whether the claim qualifies for auto review or needs human review\"\n},\n\"officer_email\": {\n\"type\": \"string\",\n\"description\": \"Email address of the assigned claims officer based on policy type\"\n},\n\"draft_email_subject\": {\n\"type\": \"string\",\n\"description\": \"Subject line for claim summary email\"\n},\n\"draft_email_body\": {\n\"type\": \"string\",\n\"description\": \"Professional claim summary email body for claims officer\"\n}\n},\n\"required\": [\n\"claim_type\",\n\"claimed_amount\",\n\"deductible_amount\",\n\"estimated_payable_amount\",\n\"recommendation\",\n\"officer_email\",\n\"draft_email_subject\",\n\"draft_email_body\"\n]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        512,
+        192
+      ],
+      "id": "461ac837-f2d7-4b4c-b00a-0a1060b08f1f",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        64,
+        208
+      ],
+      "id": "5ce2d47c-eeff-4062-a93b-e14f7691fe01",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "EHEBu3UAWhA4hUPw",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('AI Agent').item.json.output.officer_email }}",
+        "subject": "={{ $('AI Agent').item.json.output.draft_email_subject }}",
+        "emailType": "text",
+        "message": "={{ $('AI Agent').item.json.output.draft_email_body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        208
+      ],
+      "id": "53af0a2c-c34d-49c2-9806-f731b8cd35aa",
+      "name": "Send a message",
+      "webhookId": "7f30e05b-9ad9-4ab7-8a42-5f180f3e326f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "t5HYcboReccHdun0",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "70489153-ad24-41a8-9450-7c1989d14345",
+              "leftValue": "={{ $json.output.recommendation }}",
+              "rightValue": "HUMAN_REVIEW",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        576,
+        0
+      ],
+      "id": "f71fbc78-8b37-43f8-8ab7-0cdef9a96b7f",
+      "name": "If HUMAN_REVIEW Then Review email"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1MojrR_HBd6QosVDdEXiKCp0-H-kI4VDlGH6V18bB4Us",
+          "mode": "list",
+          "cachedResultName": "PolicyRules",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1MojrR_HBd6QosVDdEXiKCp0-H-kI4VDlGH6V18bB4Us/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 2009802520,
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1MojrR_HBd6QosVDdEXiKCp0-H-kI4VDlGH6V18bB4Us/edit#gid=2009802520"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        336,
+        208
+      ],
+      "id": "b028d178-4cb5-46fa-b323-337d65673fde",
+      "name": "Get Policy Rules Details",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GUjFNmWvNXoO5noN",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "message": "=Please review the email draft : \n\n to: {{ $json.output.officer_email }}\n\nSubject : {{ $json.output.draft_email_subject }}\n\nEmail Body : {{ $json.output.draft_email_body }}\n\n----\n\ntype approve to approve or reject to reject.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.2,
+      "position": [
+        848,
+        -64
+      ],
+      "id": "a29be2fe-7bfb-45c4-bb67-dd845b7165cb",
+      "name": "Ask For Approval before email",
+      "webhookId": "3fdce66c-814b-47d4-9fc0-b9de9be093fd"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ef38e137-e32a-4c36-a7fa-26911bd50cf8",
+              "leftValue": "={{ $json.chatInput }}",
+              "rightValue": "reject",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1056,
+        -64
+      ],
+      "id": "4099962b-b17c-47bb-bf6c-584c52d53c18",
+      "name": "If Reject Then End else send email"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If HUMAN_REVIEW Then Review email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If HUMAN_REVIEW Then Review email": {
+      "main": [
+        [
+          {
+            "node": "Ask For Approval before email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Policy Rules Details": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask For Approval before email": {
+      "main": [
+        [
+          {
+            "node": "If Reject Then End else send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Reject Then End else send email": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "b3c26cf0-5ab9-43f3-9c96-4f52b085e4c2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5c70432672be1acb40a206eb5911aa221db8655be3ca589c269ebd465d89b79a"
+  },
+  "id": "vpuEAi37HkAvrOid",
+  "tags": []
+}

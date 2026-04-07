@@ -1,0 +1,198 @@
+{
+  "name": "Assignment1",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -432,
+        -80
+      ],
+      "id": "9fa9bad2-8516-4d31-a021-9dfc9ab7b5c6",
+      "name": "When chat message received",
+      "webhookId": "0984b152-3ff2-48ae-abd7-19f3bd275cc8"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -224,
+        -80
+      ],
+      "id": "5592c510-5db5-40a7-b952-c655d0f63845",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('To', ``, 'string') }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', ``, 'string') }}",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        -80,
+        128
+      ],
+      "id": "ccb065e3-b54d-4934-867f-3e9b48605933",
+      "name": "Send a message in Gmail",
+      "webhookId": "0cea90c5-30a2-483a-bbb1-84fc5f4bddfd",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "t5HYcboReccHdun0",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1RmkY5wB-d-hWuNtZneWAPldf6HDVLd8hZPzObUKlgc4",
+          "mode": "list",
+          "cachedResultName": "MonthlyExpenses",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RmkY5wB-d-hWuNtZneWAPldf6HDVLd8hZPzObUKlgc4/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1750132870,
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RmkY5wB-d-hWuNtZneWAPldf6HDVLd8hZPzObUKlgc4/edit#gid=1750132870"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        96,
+        112
+      ],
+      "id": "8dda617e-15ed-4908-8fee-08aa2351867c",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GUjFNmWvNXoO5noN",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('URL', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        304,
+        96
+      ],
+      "id": "128cb5bd-4661-4ead-9786-e49fb06dcbaf",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -368,
+        128
+      ],
+      "id": "ef5bbb3e-006a-43d1-a4bb-7655e84a7fb1",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "oP7RluI5lHy1JqoD",
+          "name": "OpenAi account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message in Gmail": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "061d0c6b-0505-44f7-b18e-b71e3a558546",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5c70432672be1acb40a206eb5911aa221db8655be3ca589c269ebd465d89b79a"
+  },
+  "id": "RWPIFDfpMxEIP4AG",
+  "tags": []
+}
